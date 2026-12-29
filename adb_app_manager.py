@@ -9,6 +9,7 @@
 import glob
 import json
 import os
+import subprocess
 import threading
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -127,6 +128,7 @@ class Window(Gtk.ApplicationWindow):
             ("install-dir", self.install_dir, []),
             ("find", lambda: self.search.grab_focus(), ["<Control>f"]),
             ("copy", self.copy_names, []),
+            ("add-to-menu", self.add_to_menu, []),
             ("disable", lambda: self.run_action("disable"), []),
             ("enable", lambda: self.run_action("enable"), []),
             ("uninstall", lambda: self.run_action("uninstall"), []),
@@ -205,6 +207,9 @@ class Window(Gtk.ApplicationWindow):
         view_menu.append("Разноцветные имена пакетов", "win.colors")
         view_menu.append("Что означают цвета (F1)", "win.color-help")
         menu.append_section(None, view_menu)
+        system_menu = Gio.Menu()
+        system_menu.append("Добавить в меню приложений", "win.add-to-menu")
+        menu.append_section(None, system_menu)
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
                                        tooltip_text="Меню"))
         header.pack_end(icon_button("document-save-symbolic",
@@ -750,6 +755,15 @@ class Window(Gtk.ApplicationWindow):
                 self.report("Установка", "Установлено", results, "Готово.")
             self.load_lists()
         self.bg("Установка…", job, done)
+
+    def add_to_menu(self):
+        try:
+            core.add_to_menu()
+        except (OSError, subprocess.SubprocessError) as e:
+            self.alert("Не удалось добавить в меню", str(e))
+            return
+        self.alert("Добавлено в меню приложений",
+                   "Ищите «ADB App Manager». Из терминала: ~/.local/bin/adb-app-manager")
 
     def export(self):
         data = {k: list(v) for k, v in self.data.items()}

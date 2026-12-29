@@ -3,9 +3,11 @@ import glob
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
+import zipfile
 
 USER = "0"
 ADB_CANDIDATES = [
@@ -141,3 +143,53 @@ def install(serial, files, split=False):
     verb = "install-multiple" if split else "install"
     rc, out = adb([verb, "-r", *files], serial, timeout=600)
     return rc == 0 and "Success" in out, out.replace("\n", " ")[-200:]
+
+
+# ---------- ярлык в меню приложений ----------
+
+ICON = """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<rect width="256" height="256" rx="48" fill="#1f2937"/>
+<rect x="56" y="40" width="144" height="176" rx="16" fill="#0f172a" stroke="#3ddc84" stroke-width="8"/>
+<circle cx="128" cy="196" r="9" fill="#3ddc84"/>
+<g fill="#3ddc84"><rect x="80" y="72" width="40" height="40" rx="9"/><rect x="136" y="72" width="40" height="40" rx="9"/><rect x="80" y="128" width="40" height="40" rx="9"/><rect x="136" y="128" width="40" height="40" rx="9" opacity=".35"/></g>
+</svg>
+"""
+
+
+def add_to_menu():
+    """Ярлык, значок и команда adb-app-manager для текущего пользователя."""
+    data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    command = os.path.expanduser("~/.local/bin/adb-app-manager")
+    desktop = os.path.join(data, "applications", "adb-app-manager.desktop")
+    icon = os.path.join(data, "icons/hicolor/scalable/apps/adb-app-manager.svg")
+    for path in (command, desktop, icon):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    source = os.path.dirname(os.path.abspath(__file__))
+    if zipfile.is_zipfile(source):
+        # Запущен pyz: копируем его, чтобы скачанный файл можно было удалить.
+        if not (os.path.exists(command) and os.path.samefile(source, command)):
+            shutil.copyfile(source, command)
+    else:
+        script = shlex.quote(os.path.join(source, "adb_app_manager.py"))
+        with open(command, "w", encoding="utf-8") as f:
+            f.write(f'#!/bin/sh\nexec python3 {script} "$@"\n')
+    os.chmod(command, 0o755)
+
+    with open(icon, "w", encoding="utf-8") as f:
+        f.write(ICON)
+    with open(desktop, "w", encoding="utf-8") as f:
+        f.write("[Desktop Entry]\n"
+                "Type=Application\n"
+                "Name=ADB App Manager\n"
+                "Name[ru]=Управление приложениями Android\n"
+                "Comment=Управление приложениями Android-планшета через adb\n"
+                f'Exec="{command}"\n'
+                "Icon=adb-app-manager\n"
+                "Terminal=false\n"
+                "Categories=Utility;\n"
+                "StartupWMClass=local.ADBAppManager\n")
+    for cmd in (["update-desktop-database", os.path.dirname(desktop)],
+                ["gtk-update-icon-cache", "-f", "-t", os.path.join(data, "icons/hicolor")]):
+        if shutil.which(cmd[0]):
+            subprocess.run(cmd, capture_output=True, timeout=30)
