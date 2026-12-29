@@ -45,6 +45,22 @@ sudo apt install python3-gi gir1.2-gtk-4.0 adb aapt
 
 ## Запуск
 
+### Один файл
+
+Скачать из [последнего релиза](https://github.com/Aleksandr-Kai/adb-app-manager/releases/latest) и запустить:
+
+```bash
+curl -fLO https://github.com/Aleksandr-Kai/adb-app-manager/releases/latest/download/adb-app-manager.pyz
+```
+
+```bash
+python3 adb-app-manager.pyz
+```
+
+Перечисленные выше зависимости нужны и для этого файла.
+
+### Из исходников
+
 ```bash
 git clone https://github.com/Aleksandr-Kai/adb-app-manager.git
 ```
@@ -64,6 +80,8 @@ python3 adb_app_manager.py
 ```
 
 Ярлык запускает программу из этой папки: после переноса выполните `./install.sh` снова.
+
+Собрать `.pyz` самому: `./build.sh`.
 
 ## Клавиши
 
